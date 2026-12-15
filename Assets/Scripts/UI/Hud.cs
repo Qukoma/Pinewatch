@@ -1,0 +1,160 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.Events;
+
+// Интерфейс строится один раз при загрузке сцены. Координаты отсчитываются от центра.
+public sealed class Hud : MonoBehaviour
+{
+    [SerializeField] GameManager game;
+    [SerializeField] WaveSpawner waves;
+    [SerializeField] BuildManager build;
+    Font font;
+    Text gold, lives, wave, tip, summary, title, result;
+    Button first, second, launch, speed, upgrade, sell, close, resume, restart;
+    GameObject overlay;
+    static readonly Color Ink = new Color32(19,31,47,251);
+    static readonly Color Blue = new Color32(44,72,98,255);
+    static readonly Color Teal = new Color32(10,116,106,255);
+    static readonly Color Amber = new Color32(255,209,94,255);
+
+    public void Configure(GameManager g, WaveSpawner w, BuildManager b)
+    {
+        game = g;
+        waves = w;
+        build = b;
+    }
+
+    RectTransform Box(Transform parent, string label, float x,float y,float width,float height)
+    {
+        var rect = new GameObject(label,typeof(RectTransform)).GetComponent<RectTransform>();
+        rect.SetParent(parent,false);
+        rect.sizeDelta = new Vector2(width,height);
+        rect.anchoredPosition = new Vector2(x,y);
+        return rect;
+    }
+
+    Image Panel(Transform parent,string label,float x,float y,float width,float height,Color color)
+    {
+        Image image = Box(parent,label,x,y,width,height).gameObject.AddComponent<Image>();
+        image.color = color;
+        return image;
+    }
+
+    Text Label(Transform parent,string value,float x,float y,float width,int size,Color color)
+    {
+        var text = Box(parent,"Text",x,y,width,size*2).gameObject.AddComponent<Text>();
+        text.font = font;
+        text.fontSize = size;
+        text.fontStyle = FontStyle.Bold;
+        text.color = color;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.raycastTarget = false;
+        text.text = value;
+        return text;
+    }
+
+    Button ActionButton(Transform parent,string caption,float x,float y,float width,UnityAction action)
+    {
+        var image = Panel(parent,caption,x,y,width,54,Blue);
+        var button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.navigation = new Navigation {mode=Navigation.Mode.None};
+        button.onClick.AddListener(action);
+        Label(image.transform,caption,0,0,width-6,19,Color.white);
+        return button;
+    }
+
+    static void Caption(Button button,string value) => button.GetComponentInChildren<Text>(true).text = value;
+
+    void Start()
+    {
+        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        var top = Panel(transform,"Resources",0,0,2400,78,Ink).rectTransform;
+        top.anchorMin = top.anchorMax = new Vector2(.5f,1);
+        top.anchoredPosition = new Vector2(0,-39);
+        Label(top,"PINEWATCH",-514,0,220,25,new Color32(105,235,192,255));
+        gold = Label(top,"",-287,0,210,22,Amber);
+        lives = Label(top,"",-74,0,205,22,new Color32(255,145,139,255));
+        wave = Label(top,"",148,0,214,22,Color.white);
+        speed = ActionButton(top,"x1",364,0,105,game.Speed);
+        ActionButton(top,"Пауза",522,0,164,game.TogglePause);
+
+        var bottom = Panel(transform,"Build",0,0,2400,110,Ink).rectTransform;
+        bottom.anchorMin = bottom.anchorMax = new Vector2(.5f,0);
+        bottom.anchoredPosition = new Vector2(0,55);
+        first = ActionButton(bottom,"", -506,-14,212,()=>build.Choose(0));
+        second = ActionButton(bottom,"",-278,-14,222,()=>build.Choose(1));
+        upgrade = ActionButton(bottom,"",-507,-14,214,build.Improve);
+        sell = ActionButton(bottom,"",-276,-14,220,build.Sell);
+        close = ActionButton(bottom,"X",-124,-14,56,build.Clear);
+        tip = Label(bottom,"",0,32,1220,18,Amber);
+        summary = Label(bottom,"",115,-14,408,18,Color.white);
+        launch = ActionButton(bottom,"Старт",471,-14,280,waves.Launch);
+        launch.image.color = Teal;
+
+        overlay = Panel(transform,"Overlay",0,0,5000,5000,new Color32(10,20,33,195)).gameObject;
+        var card = Panel(overlay.transform,"Result",0,0,610,320,Ink).transform;
+        title = Label(card,"",0,90,580,40,Amber);
+        result = Label(card,"",0,19,580,22,Color.white);
+        resume = ActionButton(card,"Продолжить",-139,-84,252,game.TogglePause);
+        restart = ActionButton(card,"Заново",139,-84,252,game.Restart);
+        overlay.SetActive(false);
+    }
+
+    void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape)) game.TogglePause();
+        if (!game.Playing) return;
+        if (Input.GetKeyDown(KeyCode.Alpha1)) build.Choose(0);
+        if (Input.GetKeyDown(KeyCode.Alpha2)) build.Choose(1);
+        if (Input.GetMouseButtonDown(1)) build.Clear();
+        if (Input.GetKeyDown(KeyCode.Space)) waves.Launch();
+    }
+
+    void LateUpdate()
+    {
+        gold.text = $"Золото  {game.Gold}";
+        lives.text = $"База  {game.Lives}";
+        wave.text = $"Волна  {waves.CurrentWave} / {waves.TotalWaves}";
+        Caption(speed,game.Fast ? "x2" : "x1");
+        overlay.SetActive(!game.Playing);
+        if (!game.Playing)
+        {
+            title.text = game.Paused ? "Пауза" : game.Won ? "База защищена!" : "База разрушена";
+            result.text = $"Волна {waves.CurrentWave} из {waves.TotalWaves}    •    Уничтожено {game.Kills}";
+            resume.gameObject.SetActive(game.Paused);
+            if (game.Finished) restart.GetComponent<RectTransform>().anchoredPosition = new Vector2(0,-84);
+            return;
+        }
+
+        Turret t = build.Selected;
+        first.gameObject.SetActive(!t);
+        second.gameObject.SetActive(!t);
+        upgrade.gameObject.SetActive(t);
+        sell.gameObject.SetActive(t);
+        close.gameObject.SetActive(t);
+        if (t)
+        {
+            upgrade.interactable = t.Level < 3 && game.Gold >= t.UpgradePrice;
+            Caption(upgrade,t.Level == 3 ? "Макс. уровень" : $"Улучшить  {t.UpgradePrice}");
+            Caption(sell,$"Продать  +{t.Refund}");
+            summary.text = $"{t.Title}  •  Ур. {t.Level}  •  Урон {t.Damage}  •  Радиус {t.Range:0.0}";
+        }
+        else
+        {
+            Caption(first,$"1   {build.Type(0).Title}   {build.Type(0).Price}");
+            Caption(second,$"2   {build.Type(1).Title}   {build.Type(1).Price}");
+            first.image.color = build.Choice == build.Type(0) ? Teal : Blue;
+            second.image.color = build.Choice == build.Type(1) ? Teal : Blue;
+            summary.text = !build.Choice ? "Выбери башню" :
+                build.Choice.Splash > 0 ? "Взрыв • урон по площади" : "Быстрая атака • одна цель";
+        }
+
+        tip.text = build.Message ?? (t ? "Улучшение повышает урон, дальность и скорость атаки. Продажа возвращает 70% затрат." :
+            waves.Waiting ? $"Следующая волна  •  {waves.Upcoming.enemyPrefab.Title} × {waves.Upcoming.enemyCount}     •     Нажми на площадку с плюсом для постройки" :
+            "Нажми на башню для улучшения или продажи   •   ПКМ снимает выбор");
+        launch.interactable = waves.Waiting;
+        Caption(launch,!waves.Waiting ? "Волна идёт" : waves.CurrentWave == 0 ? "Начать волну" :
+            $"Запустить сейчас   {Mathf.CeilToInt(waves.Seconds)} с");
+    }
+}
