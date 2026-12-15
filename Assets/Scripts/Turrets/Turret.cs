@@ -8,6 +8,8 @@ public sealed class Turret : MonoBehaviour
     [SerializeField, Min(1)] int price, damage;
     [SerializeField, Min(.1f)] float range, interval;
     [SerializeField, Min(0)] float splash;
+    [SerializeField] bool freezes;
+    public int FrostLevel => freezes ? Level : 0;
     public string Title => title;
     public int Price => price;
     public int Level { get; private set; } = 1;
@@ -21,7 +23,7 @@ public sealed class Turret : MonoBehaviour
     WaveSpawner waves;
 
     public void Configure(string label, Transform pivot, Transform tip, Bullet shot,
-        int cost, int power, float radius, float delay, float area)
+        int cost, int power, float radius, float delay, float area, bool ice = false)
     {
         title = label;
         head = pivot;
@@ -32,6 +34,7 @@ public sealed class Turret : MonoBehaviour
         range = radius;
         interval = delay;
         splash = area;
+        freezes = ice;
     }
 
     public void Place(WaveSpawner source) { waves = source; invested = price; }
@@ -67,7 +70,7 @@ public sealed class Turret : MonoBehaviour
         Quaternion aim = Quaternion.LookRotation(direction);
         head.rotation = Quaternion.RotateTowards(head.rotation, aim, 420 * Time.deltaTime);
         if (cooldown > 0 || Quaternion.Angle(head.rotation, aim) > 8) return;
-        Instantiate(projectile, muzzle.position, head.rotation).Fire(target, waves, Damage, splash);
+        Instantiate(projectile, muzzle.position, head.rotation).Fire(target, waves, Damage, splash, FrostLevel);
         cooldown = interval / (1 + .12f*(Level-1));
     }
 }

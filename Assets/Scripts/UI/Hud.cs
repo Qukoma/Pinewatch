@@ -10,7 +10,7 @@ public sealed class Hud : MonoBehaviour
     [SerializeField] BuildManager build;
     Font font;
     Text gold, lives, wave, tip, summary, title, result;
-    Button first, second, launch, speed, upgrade, sell, close, resume, restart, nextLevel, menu;
+    Button first, second, third, launch, speed, upgrade, sell, close, resume, restart, nextLevel, menu;
     GameObject overlay;
     static readonly Color Ink = new Color32(19,31,47,251);
     static readonly Color Blue = new Color32(44,72,98,255);
@@ -82,13 +82,14 @@ public sealed class Hud : MonoBehaviour
         var bottom = Panel(transform,"Build",0,0,2400,110,Ink).rectTransform;
         bottom.anchorMin = bottom.anchorMax = new Vector2(.5f,0);
         bottom.anchoredPosition = new Vector2(0,55);
-        first = ActionButton(bottom,"", -506,-14,212,()=>build.Choose(0));
-        second = ActionButton(bottom,"",-278,-14,222,()=>build.Choose(1));
+        first = ActionButton(bottom,"", -531,-14,162,()=>build.Choose(0));
+        second = ActionButton(bottom,"",-356,-14,172,()=>build.Choose(1));
+        third = ActionButton(bottom,"",-182,-14,160,()=>build.Choose(2));
         upgrade = ActionButton(bottom,"",-507,-14,214,build.Improve);
         sell = ActionButton(bottom,"",-276,-14,220,build.Sell);
         close = ActionButton(bottom,"X",-124,-14,56,build.Clear);
         tip = Label(bottom,"",0,32,1220,18,Amber);
-        summary = Label(bottom,"",115,-14,408,18,Color.white);
+        summary = Label(bottom,"",115,-14,410,17,Color.white);
         launch = ActionButton(bottom,"Старт",471,-14,280,waves.Launch);
         launch.image.color = Teal;
 
@@ -110,6 +111,7 @@ public sealed class Hud : MonoBehaviour
         if (!game.Playing) return;
         if (Input.GetKeyDown(KeyCode.Alpha1)) build.Choose(0);
         if (Input.GetKeyDown(KeyCode.Alpha2)) build.Choose(1);
+        if (Input.GetKeyDown(KeyCode.Alpha3)) build.Choose(2);
         if (Input.GetMouseButtonDown(1)) build.Clear();
         if (Input.GetKeyDown(KeyCode.Space)) waves.Launch();
     }
@@ -136,6 +138,7 @@ public sealed class Hud : MonoBehaviour
         Turret t = build.Selected;
         first.gameObject.SetActive(!t);
         second.gameObject.SetActive(!t);
+        third.gameObject.SetActive(!t);
         upgrade.gameObject.SetActive(t);
         sell.gameObject.SetActive(t);
         close.gameObject.SetActive(t);
@@ -144,15 +147,20 @@ public sealed class Hud : MonoBehaviour
             upgrade.interactable = t.Level < 3 && game.Gold >= t.UpgradePrice;
             Caption(upgrade,t.Level == 3 ? "Макс. уровень" : $"Улучшить  {t.UpgradePrice}");
             Caption(sell,$"Продать  +{t.Refund}");
-            summary.text = $"{t.Title}  •  Ур. {t.Level}  •  Урон {t.Damage}  •  Радиус {t.Range:0.0}";
+            summary.text = t.FrostLevel > 0
+                ? $"Иней  •  Ур. {t.Level}  •  Урон {t.Damage}  •  Холод {Enemy.SlowPercent(t.FrostLevel)}%"
+                : $"{t.Title}  •  Ур. {t.Level}  •  Урон {t.Damage}  •  Радиус {t.Range:0.0}";
         }
         else
         {
             Caption(first,$"1   {build.Type(0).Title}   {build.Type(0).Price}");
             Caption(second,$"2   {build.Type(1).Title}   {build.Type(1).Price}");
+            Caption(third,$"3   {build.Type(2).Title}   {build.Type(2).Price}");
+            third.image.color = build.Choice == build.Type(2) ? new Color32(54,91,177,255) : Blue;
             first.image.color = build.Choice == build.Type(0) ? Teal : Blue;
             second.image.color = build.Choice == build.Type(1) ? Teal : Blue;
             summary.text = !build.Choice ? "Выбери башню" :
+                build.Choice.FrostLevel > 0 ? $"Замедление группы на {Enemy.SlowPercent(1)}% • 1,6 с" :
                 build.Choice.Splash > 0 ? "Взрыв • урон по площади" : "Быстрая атака • одна цель";
         }
 

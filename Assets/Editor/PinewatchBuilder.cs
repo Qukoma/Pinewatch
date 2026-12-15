@@ -157,15 +157,19 @@ public static class PinewatchBuilder
         return prefab;
     }
 
-    static Turret Tower(bool area)
+    enum TowerType { Spark, Nova, Frost }
+
+    static Turret Tower(TowerType type)
     {
-        string id = area ? "Nova" : "Spark";
+        string id = type.ToString();
+        bool area = type == TowerType.Nova;
+        bool frost = type == TowerType.Frost;
         const string dir = "Assets/Prefabs/Turrets/";
         var existing = AssetDatabase.LoadAssetAtPath<GameObject>(dir+id+".prefab");
         if (existing) return existing.GetComponent<Turret>();
         var metal = Paint("Slate","25344B");
-        var trim = Paint(id, area ? "FFA343" : "36E6DA");
-        Transform shot = Shape(id+"Shot",null,Vector3.zero,Vector3.one*(area ? .35f:.22f),trim,PrimitiveType.Sphere);
+        var trim = Paint(id, frost ? "639CFF" : area ? "FFA343" : "36E6DA");
+        Transform shot = Shape(id+"Shot",null,Vector3.zero,Vector3.one*(area ? .35f:.22f),trim,frost ? PrimitiveType.Cube : PrimitiveType.Sphere);
         shot.gameObject.AddComponent<Bullet>();
         Bullet bullet = Save(shot,dir+id+"Shot.prefab").GetComponent<Bullet>();
         Transform root = Group(id);
@@ -175,7 +179,16 @@ public static class PinewatchBuilder
         head.localPosition = Vector3.up*.92f;
         Shape("Housing",head,Vector3.zero,new Vector3(.91f,.8f,.9f),metal,area?PrimitiveType.Cube:PrimitiveType.Sphere);
         Shape("Cap",head,Vector3.up*.36f,new Vector3(.65f,.13f,.65f),trim,PrimitiveType.Cylinder);
-        int barrels = area ? 1 : 2;
+        if (frost)
+        {
+            var ice = Paint("Ice","C3F7FF");
+            Shape("Crystal",head,Vector3.up*.62f,Vector3.one*.46f,ice).localRotation =
+                Quaternion.Euler(35,0,45);
+            foreach (int side in new[]{-1,1})
+                Shape("Fin",head,new Vector3(.35f*side,.23f,.16f),new Vector3(.16f,.74f,.25f),trim)
+                    .localRotation = Quaternion.Euler(20,0,-side*24);
+        }
+        int barrels = frost ? 0 : area ? 1 : 2;
         for (int i=0;i<barrels;i++)
         {
             float x = area?0:(i==0?-.18f:.18f);
@@ -186,9 +199,10 @@ public static class PinewatchBuilder
                 PrimitiveType.Cylinder).localRotation = Quaternion.Euler(90,0,0);
         }
         Transform muzzle = Group("Muzzle",head);
-        muzzle.localPosition = Vector3.forward*1.06f;
+        muzzle.localPosition = frost ? Vector3.up*.62f : Vector3.forward*1.06f;
         var turret = root.gameObject.AddComponent<Turret>();
-        if (area) turret.Configure("Нова",head,muzzle,bullet,110,36,3.8f,1.28f,2.1f);
+        if (frost) turret.Configure("Иней",head,muzzle,bullet,90,8,3.6f,1.15f,1.65f,true);
+        else if (area) turret.Configure("Нова",head,muzzle,bullet,110,36,3.8f,1.28f,2.1f);
         else turret.Configure("Искра",head,muzzle,bullet,70,12,3.45f,.34f,0);
         return Save(root,dir+id+".prefab").GetComponent<Turret>();
     }
@@ -227,7 +241,7 @@ public static class PinewatchBuilder
         ring.widthMultiplier = .055f;
         ring.startColor = ring.endColor = new Color(.3f,1,1,.95f);
         ring.enabled = false;
-        build.Configure(game,spawner,new[]{Tower(false),Tower(true)},ring);
+        build.Configure(game,spawner,new[]{Tower(TowerType.Spark),Tower(TowerType.Nova),Tower(TowerType.Frost)},ring);
 
         Transform sites = Group("Nodes");
         var edge = Paint("Edge","B9DDC7");
