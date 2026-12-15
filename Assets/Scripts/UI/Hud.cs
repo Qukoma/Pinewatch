@@ -138,24 +138,62 @@ public sealed class Hud : MonoBehaviour
         gold.text = $"Золото  {game.Gold}";
         lives.text = $"База  {game.Lives}";
         wave.text = $"Волна  {waves.CurrentWave} / {waves.TotalWaves}";
-        storm.interactable=waves.Ready;
-        storm.image.color=waves.Storm>0 ? Teal : waves.Ready ? new Color32(47,104,197,255) : Blue;
-        Caption(storm,waves.Storm>0 ? $"Метель  {waves.Storm:0.0} с" :
-            waves.Recharge>0 ? $"Зарядка  {Mathf.CeilToInt(waves.Recharge)} с" : "F   Метель  •  3 с");
-        Caption(speed,game.Fast ? "x2" : "x1");
+        UpdateStormButton();
+        Caption(speed, game.Fast ? "x2" : "x1");
         overlay.SetActive(!game.Playing);
         if (!game.Playing)
         {
-            title.text = game.Paused ? "Пауза" : game.Won ? "База защищена!" : "База разрушена";
-            result.text = game.Paused ? (AudioListener.pause ? "M   •   Включить звук" : "M   •   Выключить звук") : game.Won ? $"База  {game.Lives}/10     •     Рекорд  {GameManager.Best(LevelCatalog.Current)}/10" : $"Волна {waves.CurrentWave} из {waves.TotalWaves}    •    Уничтожено {game.Kills}";
-            resume.gameObject.SetActive(game.Paused);
-            bool canAdvance = game.Won && LevelCatalog.Current+1 < LevelCatalog.Scenes.Length;
-            nextLevel.gameObject.SetActive(canAdvance);
-            restart.GetComponent<RectTransform>().anchoredPosition = new Vector2(game.Paused || canAdvance ? 0 : -132,-84);
-            menu.GetComponent<RectTransform>().anchoredPosition = new Vector2(game.Paused || canAdvance ? 264 : 132,-84);
+            UpdateOverlay();
             return;
         }
 
+        UpdateShop();
+        tip.text = (GameManager.Veteran ? "ВЕТЕРАН    /    " : "") + GetTip();
+        launch.interactable = waves.Waiting;
+        Caption(launch, !waves.Waiting ? "Волна идёт" : waves.CurrentWave == 0 ? "Начать волну" :
+            $"Запустить сейчас   {Mathf.CeilToInt(waves.Seconds)} с");
+    }
+
+    void UpdateStormButton()
+    {
+        storm.interactable = waves.Ready;
+        storm.image.color = waves.Storm > 0 ? Teal : waves.Ready ? new Color32(47,104,197,255) : Blue;
+        if (waves.Storm > 0)
+            Caption(storm, $"Метель  {waves.Storm:0.0} с");
+        else if (waves.Recharge > 0)
+            Caption(storm, $"Зарядка  {Mathf.CeilToInt(waves.Recharge)} с");
+        else
+            Caption(storm, $"F   Метель  •  {WaveSpawner.StormDuration} с");
+    }
+
+    void UpdateOverlay()
+    {
+        if (game.Paused)
+        {
+            title.text = "Пауза";
+            result.text = AudioListener.pause ? "M   •   Включить звук" : "M   •   Выключить звук";
+        }
+        else if (game.Won)
+        {
+            title.text = "База защищена!";
+            result.text = $"База  {game.Lives}/10     •     Рекорд  {GameManager.Best(LevelCatalog.Current)}/10";
+        }
+        else
+        {
+            title.text = "База разрушена";
+            result.text = $"Волна {waves.CurrentWave} из {waves.TotalWaves}    •    Уничтожено {game.Kills}";
+        }
+
+        bool canAdvance = game.Won && LevelCatalog.Current + 1 < LevelCatalog.Scenes.Length;
+        resume.gameObject.SetActive(game.Paused);
+        nextLevel.gameObject.SetActive(canAdvance);
+        bool threeButtons = game.Paused || canAdvance;
+        restart.GetComponent<RectTransform>().anchoredPosition = new Vector2(threeButtons ? 0 : -132, -84);
+        menu.GetComponent<RectTransform>().anchoredPosition = new Vector2(threeButtons ? 264 : 132, -84);
+    }
+
+    void UpdateShop()
+    {
         Turret t = build.Selected;
         first.gameObject.SetActive(!t);
         second.gameObject.SetActive(!t);
@@ -184,15 +222,24 @@ public sealed class Hud : MonoBehaviour
                 build.Choice.FrostLevel > 0 ? $"Замедление группы на {Enemy.SlowPercent(1)}% • 1,6 с" :
                 build.Choice.Splash > 0 ? "Взрыв • урон по площади" : "Быстрая атака • одна цель";
         }
+    }
 
-        tip.text = build.Message ?? (t ? (t.Level==3 ? "Максимальный уровень   •   Продажа вернёт 70% затрат" :
-            $"После улучшения    •    Урон {t.Damage} → {t.NextDamage}    •    Радиус {t.Range:0.0} → {t.Range+.45f:0.0}" +
-            (t.FrostLevel>0 ? $"    •    Замедление {Enemy.SlowPercent(t.Level+1)}%" : "")) :
-            waves.Waiting ? $"Следующая волна  •  {waves.Upcoming.enemyPrefab.Title} × {waves.Upcoming.enemyCount}     •     Выбери площадку с плюсом" :
-            waves.Ready ? "F   •   Заморозить всех врагов на 3 секунды   /   Перезарядка 30 секунд" : "Нажми на башню для улучшения или продажи   •   ПКМ снимает выбор");
-        if(GameManager.Veteran) tip.text="ВЕТЕРАН    /    "+tip.text;
-        launch.interactable = waves.Waiting;
-        Caption(launch,!waves.Waiting ? "Волна идёт" : waves.CurrentWave == 0 ? "Начать волну" :
-            $"Запустить сейчас   {Mathf.CeilToInt(waves.Seconds)} с");
+    string GetTip()
+    {
+        if (build.Message != null) return build.Message;
+        Turret tower = build.Selected;
+        if (tower)
+        {
+            if (tower.Level == 3) return "Максимальный уровень   •   Продажа вернёт 70% затрат";
+            string preview = $"После улучшения    •    Урон {tower.Damage} → {tower.NextDamage}    •    Радиус {tower.Range:0.0} → {tower.NextRange:0.0}";
+            if (tower.FrostLevel > 0)
+                preview += $"    •    Замедление {Enemy.SlowPercent(tower.Level + 1)}%";
+            return preview;
+        }
+        if (waves.Waiting)
+            return $"Следующая волна  •  {waves.Upcoming.enemyPrefab.Title} × {waves.Upcoming.enemyCount}     •     Выбери площадку с плюсом";
+        if (waves.Ready)
+            return $"F   •   Заморозить всех врагов на {WaveSpawner.StormDuration} секунды   /   Перезарядка {WaveSpawner.StormCooldown} секунд";
+        return "Нажми на башню для улучшения или продажи   •   ПКМ снимает выбор";
     }
 }

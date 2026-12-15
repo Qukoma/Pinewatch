@@ -1,7 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 
-// One combined mesh for the small landscape details on each board.
+// Собираем траву, разметку и другие мелкие детали карты в одну сетку.
 public sealed class Landscape : MonoBehaviour
 {
     readonly List<Vector3> vertices=new List<Vector3>();

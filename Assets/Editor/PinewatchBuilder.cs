@@ -14,7 +14,7 @@ public static class PinewatchBuilder
         SceneFile(LevelCatalog.Scenes[0]), SceneFile(LevelCatalog.Scenes[1]), SceneFile(LevelCatalog.Scenes[2]) };
     static bool Ready => System.Array.TrueForAll(Paths, File.Exists);
 
-    // SessionState survives script reloads, but resets when the editor closes.
+    // После перекомпиляции скриптов оставляем текущую сцену открытой.
     const string StartupHandled = "Pinewatch.StartupHandled";
 
     [InitializeOnLoadMethod]
@@ -33,7 +33,7 @@ public static class PinewatchBuilder
         }
         SessionState.SetBool(StartupHandled, true);
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-        // Never replace recovered edits or an unsaved scene.
+        // Если Unity восстановила несохранённые правки, оставляем их на экране.
         for (int i = 0; i < EditorSceneManager.sceneCount; i++)
             if (EditorSceneManager.GetSceneAt(i).isDirty) return;
 

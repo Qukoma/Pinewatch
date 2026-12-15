@@ -151,7 +151,11 @@ public class CampaignCheck : MonoBehaviour
                         build.Click(n);
                         while(n.Tower.Level<3 && g.Gold>=n.Tower.UpgradePrice) {
                             int next=n.Tower.Level+1, balance=g.Gold-n.Tower.UpgradePrice;
+                            int expectedDamage = n.Tower.NextDamage;
+                            float expectedRange = n.Tower.NextRange;
                             build.Improve();
+                            Check(n.Tower.Damage == expectedDamage && Mathf.Approximately(n.Tower.Range, expectedRange),
+                                "upgrade preview");
                             Check(n.Tower.Level==next && g.Gold==balance,"upgrade");
                         }
                         build.Clear();
@@ -179,6 +183,8 @@ public class CampaignCheck : MonoBehaviour
                     var unit=w.Active.First(u=>u && u.Alive);
                     var pos=unit.transform.position;
                     w.Blizzard();
+                    Check(Mathf.Abs(w.Storm - 3f) < 0.001f && Mathf.Abs(w.Recharge - 30f) < 0.001f,
+                        "storm timers");
                     Check(!w.Ready && w.Storm>0,"storm cooldown");
                     yield return null;
                     Check(!unit || Vector3.Distance(pos,unit.transform.position)<.001f,"stop");

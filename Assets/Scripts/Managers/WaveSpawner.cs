@@ -25,13 +25,22 @@ public sealed class WaveSpawner : MonoBehaviour
     public float Seconds { get; private set; }
     public Wave Upcoming => waves[Mathf.Min(CurrentWave, TotalWaves-1)];
     bool requested;
-    float stormEnd = -100;
-    public float Storm => Mathf.Max(0,stormEnd-Time.time);
-    public float Recharge => Mathf.Max(0,stormEnd+27-Time.time);
-    public bool Ready => game.Playing && Recharge<=0 && !Waiting && enemies.Exists(e=>e && e.Alive);
+    public const int StormDuration = 3;
+    public const int StormCooldown = 30;
+    float stormEndsAt;
+    float nextStormAt;
+
+    public float Storm => Mathf.Max(0, stormEndsAt - Time.time);
+    public float Recharge => Mathf.Max(0, nextStormAt - Time.time);
+    public bool Ready => game.Playing && !Waiting && Recharge == 0 && enemies.Exists(e => e && e.Alive);
+
     public void Blizzard()
     {
-        if (Ready) stormEnd=Time.time+3;
+        if (!Ready) return;
+
+        // Оба таймера идут с момента нажатия и останавливаются на паузе.
+        stormEndsAt = Time.time + StormDuration;
+        nextStormAt = Time.time + StormCooldown;
     }
 
     public void Configure(GameManager manager, Waypoints path, Wave[] settings)
@@ -41,7 +50,17 @@ public sealed class WaveSpawner : MonoBehaviour
         waves = settings;
     }
 
-    public void Launch() { if (game.Playing && Waiting) requested = true; }
+    public void Launch()
+    {
+        if (game.Playing && Waiting) requested = true;
+    }
+
+    bool ShouldWait()
+    {
+        if (game.Paused) return true;
+        if (requested) return false;
+        return CurrentWave == 0 || Seconds > 0;
+    }
 
     IEnumerator Start()
     {
@@ -50,7 +69,7 @@ public sealed class WaveSpawner : MonoBehaviour
             // До первого запуска игрок строит без ограничения времени.
             Waiting = true;
             Seconds = wave.delayBeforeWave;
-            while (game.Paused || (!requested && (CurrentWave == 0 || Seconds > 0)))
+            while (ShouldWait())
             {
                 if (game.Finished) yield break;
                 if (game.Playing && CurrentWave > 0)
@@ -60,15 +79,16 @@ public sealed class WaveSpawner : MonoBehaviour
             requested = false;
             Waiting = false;
             CurrentWave++;
+            float health = wave.healthMultiplier * (GameManager.Veteran ? 1.25f : 1f);
             for (int i = 0; i < wave.enemyCount; i++)
             {
                 if (game.Finished) yield break;
                 Enemy unit = Instantiate(wave.enemyPrefab, waypoints.GetPoint(0), Quaternion.identity);
-                unit.Initialize(waypoints, game, wave.healthMultiplier*(GameManager.Veteran ? 1.25f : 1f),this);
+                unit.Initialize(waypoints, game, health, this);
                 enemies.Add(unit);
                 if (i+1 < wave.enemyCount) yield return new WaitForSeconds(wave.spawnInterval);
             }
-            // Список не меняется в момент перебора при взрыве снаряда.
+            // Удаляем погибших здесь, когда снаряд уже закончил обход списка.
             while (enemies.Count > 0)
             {
                 if (game.Finished) yield break;

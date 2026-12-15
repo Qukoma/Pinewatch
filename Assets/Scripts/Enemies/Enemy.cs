@@ -17,29 +17,38 @@ public sealed class Enemy : MonoBehaviour
     readonly float[] frostUntil = new float[3];
     Renderer body;
     MaterialPropertyBlock iceTint;
-    int visibleFrost;
+    bool tinted;
 
     public static int SlowPercent(int level) => level == 0 ? 0 : 30 + 10 * level;
     public const float FrostSeconds = 1.6f;
 
+    int StrongestFrost()
+    {
+        // Сначала проверяем самый сильный эффект, затем более слабые.
+        for (int i = frostUntil.Length - 1; i >= 0; i--)
+            if (Time.time < frostUntil[i]) return i + 1;
+        return 0;
+    }
+
     float SpeedFactor()
     {
-        int strongest = 0;
-        for (int i = frostUntil.Length - 1; i >= 0; i--)
-            if (Time.time < frostUntil[i]) { strongest = i + 1; break; }
+        bool frozen = wave.Storm > 0;
+        int level = StrongestFrost();
+        SetIceTint(frozen || level > 0);
+        if (frozen) return 0;
+        return 1f - SlowPercent(level) / 100f;
+    }
 
-        if (wave.Storm > 0) strongest=4;
-        if (strongest != visibleFrost)
+    void SetIceTint(bool active)
+    {
+        if (active == tinted) return;
+        tinted = active;
+        if (iceTint == null)
         {
-            visibleFrost = strongest;
-            if (iceTint == null)
-            {
-                iceTint = new MaterialPropertyBlock();
-                iceTint.SetColor("_Color", new Color32(104, 210, 255, 255));
-            }
-            body.SetPropertyBlock(strongest > 0 ? iceTint : null);
+            iceTint = new MaterialPropertyBlock();
+            iceTint.SetColor("_Color", new Color32(104, 210, 255, 255));
         }
-        return strongest==4 ? 0 : 1f - SlowPercent(strongest) / 100f;
+        body.SetPropertyBlock(active ? iceTint : null);
     }
 
     public void Configure(string label, float speed, int life, int coins, int damage, Transform fill)

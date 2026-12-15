@@ -15,9 +15,14 @@ public sealed class Turret : MonoBehaviour
     public int Level { get; private set; } = 1;
     public int UpgradePrice => price * Level * 3 / 4;
     public int Refund => invested * 7 / 10;
-    public float Range => range + .45f*(Level-1);
-    public int NextDamage => Mathf.RoundToInt(damage*(1+.65f*Level));
-    public int Damage => Mathf.RoundToInt(damage * (1 + .65f*(Level-1)));
+    const float RangeStep = 0.45f;
+    public float Range => range + RangeStep * (Level - 1);
+    public float NextRange => Range + RangeStep;
+    public int Damage => DamageAt(Level);
+    public int NextDamage => DamageAt(Level + 1);
+
+    int DamageAt(int level) => Mathf.RoundToInt(damage * (1 + 0.65f * (level - 1)));
+
     public float Splash => splash;
     int invested;
     float cooldown;
@@ -48,22 +53,29 @@ public sealed class Turret : MonoBehaviour
         head.localScale *= 1.08f;
     }
 
-    void Update()
+    Enemy FindNearestEnemy()
     {
-        if (!waves || Time.deltaTime == 0) return;
-        cooldown -= Time.deltaTime;
-        float best = Range*Range;
-        Enemy target = null;
-        // Измеряем расстояние на плоскости карты, как на кольце радиуса.
+        // Высота модели не влияет на дальность. Сравниваем квадраты расстояний.
+        float bestDistanceSquared = Range * Range;
+        Enemy nearest = null;
         foreach (Enemy unit in waves.Active)
         {
             if (!unit || !unit.Alive) continue;
             Vector3 offset = unit.transform.position - transform.position;
             offset.y = 0;
-            if (offset.sqrMagnitude > best) continue;
-            best = offset.sqrMagnitude;
-            target = unit;
+            float distanceSquared = offset.sqrMagnitude;
+            if (distanceSquared > bestDistanceSquared) continue;
+            bestDistanceSquared = distanceSquared;
+            nearest = unit;
         }
+        return nearest;
+    }
+
+    void Update()
+    {
+        if (!waves || Time.deltaTime == 0) return;
+        cooldown -= Time.deltaTime;
+        Enemy target = FindNearestEnemy();
         if (!target) return;
         Vector3 direction = target.transform.position - head.position;
         direction.y = 0;
