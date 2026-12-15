@@ -24,7 +24,7 @@ public sealed class LevelMenu : MonoBehaviour
         return image;
     }
 
-    void Label(Transform parent,string value,float x,float y,float width,int size,string color)
+    Text Label(Transform parent,string value,float x,float y,float width,int size,string color)
     {
         var text = new GameObject(value,typeof(RectTransform),typeof(Text)).GetComponent<Text>();
         text.rectTransform.SetParent(parent,false);
@@ -37,6 +37,19 @@ public sealed class LevelMenu : MonoBehaviour
         text.color = Tint(color);
         text.raycastTarget = false;
         text.text = value;
+        return text;
+    }
+
+    readonly Text[] records=new Text[LevelCatalog.Scenes.Length];
+    Text mode;
+    void Refresh()
+    {
+        mode.text=GameManager.Veteran ? "Ветеран   •   +25% здоровья врагов" : "Обычный   •   сменить сложность";
+        for(int i=0;i<records.Length;i++) {
+            int best=GameManager.Best(i);
+            records[i].text=best==0 ? (i==2?"10 волн":"8 волн") :
+                (best==10 ? "Идеальная защита" : "Лучший результат")+"   •   "+best+" / 10";
+        }
     }
 
     void Start()
@@ -45,15 +58,38 @@ public sealed class LevelMenu : MonoBehaviour
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         Label(transform,"PINEWATCH",0,277,900,59,"F3F8F5");
         Label(transform,"ВЫБОР УРОВНЯ",0,211,800,19,"95C9C1");
-        Card(0,-281);
-        Card(1,281);
-        Label(transform,"Нажми на карту или выбери уровень клавишей 1 или 2",0,-304,960,18,"AAC1D1");
+        Card(0,-410);
+        Card(1,0);
+        Card(2,410);
+        var toggle=Tile(transform,"Difficulty",-121,-303,524,54,"23435A");
+        toggle.raycastTarget=true;
+        var button=toggle.gameObject.AddComponent<Button>();
+        button.targetGraphic=toggle;
+        mode=Label(toggle.transform,"",0,0,500,20,"BAF6E6");
+        button.onClick.AddListener(()=>{GameManager.Veteran=!GameManager.Veteran; Refresh();});
+        var exit=Tile(transform,"Exit",274,-303,218,54,"633747");
+        exit.raycastTarget=true;
+        var quit=exit.gameObject.AddComponent<Button>();
+        quit.targetGraphic=exit;
+        Label(exit.transform,"Выйти из игры",0,0,214,20,"FFE1DF");
+        quit.onClick.AddListener(Quit);
+        Refresh();
+    }
+
+    void Quit()
+    {
+        if(loading) return;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying=false;
+#else
+        Application.Quit();
+#endif
     }
 
     void Card(int id,float x)
     {
-        string accent = id == 0 ? "7DE8C1" : "FFC477";
-        var image = Tile(transform,"Level "+(id+1),x,-39,524,420,"21354A");
+        string accent = id == 0 ? "7DE8C1" : id==2 ? "85D6FF" : "FFC477";
+        var image = Tile(transform,"Level "+(id+1),x,-39,388,420,"21354A");
         image.raycastTarget = true;
         var button = image.gameObject.AddComponent<Button>();
         button.targetGraphic = image;
@@ -63,34 +99,35 @@ public sealed class LevelMenu : MonoBehaviour
         button.colors = colors;
         button.onClick.AddListener(()=>Play(id));
         Transform panel = image.transform;
-        Tile(panel,"Accent",0,207,524,6,accent);
-        Label(panel,"0"+(id+1),-207,161,68,24,accent);
-        Label(panel,LevelCatalog.Titles[id],22,161,388,30,"FFFFFF");
-        var map = Tile(panel,"Preview",0,14,470,216,id==0?"23594D":"804831").transform;
+        Tile(panel,"Accent",0,207,388,6,accent);
+        Label(panel,"0"+(id+1),-154,161,56,22,accent);
+        Label(panel,LevelCatalog.Titles[id],23,161,307,26,"FFFFFF");
+        var map = Tile(panel,"Preview",0,14,346,216,id==2?"365881":id==0?"23594D":"804831").transform;
         var points = LevelCatalog.Routes[id];
         for (int i=1;i<points.Length;i++)
         {
             Vector3 a = points[i-1], b = points[i];
-            Tile(map,"Road",(a.x+b.x)*11,(a.z+b.z)*9,Mathf.Abs(a.x-b.x)*22+12,
-                Mathf.Abs(a.z-b.z)*18+12,id==0?"D6D8AB":"FAC887");
+            Tile(map,"Road",(a.x+b.x)*8,(a.z+b.z)*9,Mathf.Abs(a.x-b.x)*16+12,
+                Mathf.Abs(a.z-b.z)*18+12,id==2?"ABEAFF":id==0?"D6D8AB":"FAC887");
         }
         foreach (var site in LevelCatalog.Sites[id])
-            Tile(map,"Pad",site.x*22,site.y*18,9,9,"FFFFFF");
+            Tile(map,"Pad",site.x*16,site.y*18,9,9,"FFFFFF");
         for (int i=0;i<2;i++)
         {
             var p = points[i==0 ? 0 : points.Length-1];
-            Tile(map,"Gate",p.x*22,p.z*18,24,24,"132034");
-            Tile(map,"Core",p.x*22,p.z*18,16,16,i==0?"CF87FF":"59CEFF");
+            Tile(map,"Gate",p.x*16,p.z*18,24,24,"132034");
+            Tile(map,"Core",p.x*16,p.z*18,16,16,i==0?"CF87FF":"59CEFF");
         }
-        Label(panel,id==0 ? "4 поворота  •  8 волн" : "6 поворотов  •  8 волн",0,-119,440,18,"CEE0EA");
-        Tile(panel,"Play",0,-166,470,52,accent);
-        Label(panel,"Играть",0,-166,440,21,"122235");
+        records[id]=Label(panel,"",0,-119,368,17,"CEE0EA");
+        Tile(panel,"Play",0,-166,346,52,accent);
+        Label(panel,"Играть   [ "+(id+1)+" ]",0,-166,340,21,"122235");
     }
 
     void Update()
     {
         if (Input.GetKeyDown(KeyCode.Alpha1)) Play(0);
         if (Input.GetKeyDown(KeyCode.Alpha2)) Play(1);
+        if (Input.GetKeyDown(KeyCode.Alpha3)) Play(2);
     }
 
     void Play(int id)

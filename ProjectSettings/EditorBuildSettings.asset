@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: e39146c8ac9c8ff4a89321ec10bf924a
+  - enabled: 1
+    path: Assets/Scenes/GameScene.unity
+    guid: 0f2b7b9eb2877a247b6af0a8a68c4d76
+  - enabled: 1
+    path: Assets/Scenes/Canyon.unity
+    guid: 177350ab978de0d41abcfd65274f77e9
+  - enabled: 1
+    path: Assets/Scenes/Glacier.unity
+    guid: fd840a143b928724a94219538f671bbc
+  m_configObjects: {}

@@ -16,6 +16,7 @@ public sealed class Turret : MonoBehaviour
     public int UpgradePrice => price * Level * 3 / 4;
     public int Refund => invested * 7 / 10;
     public float Range => range + .45f*(Level-1);
+    public int NextDamage => Mathf.RoundToInt(damage*(1+.65f*Level));
     public int Damage => Mathf.RoundToInt(damage * (1 + .65f*(Level-1)));
     public float Splash => splash;
     int invested;

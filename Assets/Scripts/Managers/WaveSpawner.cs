@@ -25,6 +25,14 @@ public sealed class WaveSpawner : MonoBehaviour
     public float Seconds { get; private set; }
     public Wave Upcoming => waves[Mathf.Min(CurrentWave, TotalWaves-1)];
     bool requested;
+    float stormEnd = -100;
+    public float Storm => Mathf.Max(0,stormEnd-Time.time);
+    public float Recharge => Mathf.Max(0,stormEnd+27-Time.time);
+    public bool Ready => game.Playing && Recharge<=0 && !Waiting && enemies.Exists(e=>e && e.Alive);
+    public void Blizzard()
+    {
+        if (Ready) stormEnd=Time.time+3;
+    }
 
     public void Configure(GameManager manager, Waypoints path, Wave[] settings)
     {
@@ -42,9 +50,11 @@ public sealed class WaveSpawner : MonoBehaviour
             // До первого запуска игрок строит без ограничения времени.
             Waiting = true;
             Seconds = wave.delayBeforeWave;
-            while (!requested && (CurrentWave == 0 || Seconds > 0))
+            while (game.Paused || (!requested && (CurrentWave == 0 || Seconds > 0)))
             {
-                if (CurrentWave > 0) Seconds -= Time.deltaTime;
+                if (game.Finished) yield break;
+                if (game.Playing && CurrentWave > 0)
+                    Seconds = Mathf.Max(0, Seconds - Time.deltaTime);
                 yield return null;
             }
             requested = false;
@@ -54,7 +64,7 @@ public sealed class WaveSpawner : MonoBehaviour
             {
                 if (game.Finished) yield break;
                 Enemy unit = Instantiate(wave.enemyPrefab, waypoints.GetPoint(0), Quaternion.identity);
-                unit.Initialize(waypoints, game, wave.healthMultiplier);
+                unit.Initialize(waypoints, game, wave.healthMultiplier*(GameManager.Veteran ? 1.25f : 1f),this);
                 enemies.Add(unit);
                 if (i+1 < wave.enemyCount) yield return new WaitForSeconds(wave.spawnInterval);
             }

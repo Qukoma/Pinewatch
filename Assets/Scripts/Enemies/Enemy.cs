@@ -9,6 +9,7 @@ public sealed class Enemy : MonoBehaviour
     public string Title => title;
     public bool Alive { get; private set; }
     GameManager game;
+    WaveSpawner wave;
     Waypoints path;
     int next, hp, maximum;
 
@@ -27,6 +28,7 @@ public sealed class Enemy : MonoBehaviour
         for (int i = frostUntil.Length - 1; i >= 0; i--)
             if (Time.time < frostUntil[i]) { strongest = i + 1; break; }
 
+        if (wave.Storm > 0) strongest=4;
         if (strongest != visibleFrost)
         {
             visibleFrost = strongest;
@@ -37,7 +39,7 @@ public sealed class Enemy : MonoBehaviour
             }
             body.SetPropertyBlock(strongest > 0 ? iceTint : null);
         }
-        return 1f - SlowPercent(strongest) / 100f;
+        return strongest==4 ? 0 : 1f - SlowPercent(strongest) / 100f;
     }
 
     public void Configure(string label, float speed, int life, int coins, int damage, Transform fill)
@@ -50,8 +52,9 @@ public sealed class Enemy : MonoBehaviour
         bar = fill;
     }
 
-    public void Initialize(Waypoints route, GameManager manager, float multiplier)
+    public void Initialize(Waypoints route, GameManager manager, float multiplier, WaveSpawner source)
     {
+        wave=source;
         body = GetComponent<Renderer>();
         path = route;
         game = manager;

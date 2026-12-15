@@ -10,6 +10,7 @@ public sealed class Hud : MonoBehaviour
     [SerializeField] BuildManager build;
     Font font;
     Text gold, lives, wave, tip, summary, title, result;
+    Button storm;
     Button first, second, third, launch, speed, upgrade, sell, close, resume, restart, nextLevel, menu;
     GameObject overlay;
     static readonly Color Ink = new Color32(19,31,47,251);
@@ -66,18 +67,30 @@ public sealed class Hud : MonoBehaviour
 
     static void Caption(Button button,string value) => button.GetComponentInChildren<Text>(true).text = value;
 
+    static void StyleShopButton(Button button, Color32 color)
+    {
+        button.image.color = color;
+        button.GetComponentInChildren<Text>().color = new Color32(10,24,42,255);
+        var outline = button.gameObject.AddComponent<Outline>();
+        outline.effectColor = Color.white;
+        outline.effectDistance = new Vector2(3,3);
+        outline.enabled = false;
+    }
+
     void Start()
     {
+        gameObject.AddComponent<BattleFeedback>().Init(game,waves);
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         var top = Panel(transform,"Resources",0,0,2400,78,Ink).rectTransform;
         top.anchorMin = top.anchorMax = new Vector2(.5f,1);
         top.anchoredPosition = new Vector2(0,-39);
-        Label(top,LevelCatalog.Titles[LevelCatalog.Current],-514,0,232,21,new Color32(105,235,192,255));
-        gold = Label(top,"",-287,0,210,22,Amber);
-        lives = Label(top,"",-74,0,205,22,new Color32(255,145,139,255));
-        wave = Label(top,"",148,0,214,22,Color.white);
-        speed = ActionButton(top,"x1",364,0,105,game.Speed);
-        ActionButton(top,"Пауза",522,0,164,game.TogglePause);
+        Label(top,LevelCatalog.Titles[LevelCatalog.Current],-520,0,224,20,new Color32(105,235,192,255));
+        gold = Label(top,"",-314,0,178,21,Amber);
+        lives = Label(top,"",-157,0,123,21,new Color32(255,145,139,255));
+        wave = Label(top,"",-3,0,178,21,Color.white);
+        storm = ActionButton(top,"Метель",211,0,222,waves.Blizzard);
+        speed = ActionButton(top,"x1",385,0,90,game.Speed);
+        ActionButton(top,"Пауза",530,0,160,game.TogglePause);
 
         var bottom = Panel(transform,"Build",0,0,2400,110,Ink).rectTransform;
         bottom.anchorMin = bottom.anchorMax = new Vector2(.5f,0);
@@ -85,6 +98,9 @@ public sealed class Hud : MonoBehaviour
         first = ActionButton(bottom,"", -531,-14,162,()=>build.Choose(0));
         second = ActionButton(bottom,"",-356,-14,172,()=>build.Choose(1));
         third = ActionButton(bottom,"",-182,-14,160,()=>build.Choose(2));
+        StyleShopButton(first, new Color32(54,230,218,255));
+        StyleShopButton(second, new Color32(255,163,67,255));
+        StyleShopButton(third, new Color32(99,156,255,255));
         upgrade = ActionButton(bottom,"",-507,-14,214,build.Improve);
         sell = ActionButton(bottom,"",-276,-14,220,build.Sell);
         close = ActionButton(bottom,"X",-124,-14,56,build.Clear);
@@ -100,7 +116,7 @@ public sealed class Hud : MonoBehaviour
         resume = ActionButton(card,"Продолжить",-264,-84,238,game.TogglePause);
         restart = ActionButton(card,"Заново",0,-84,238,game.Restart);
         menu = ActionButton(card,"Выбор уровня",264,-84,238,()=>LevelCatalog.Load(LevelCatalog.Menu));
-        nextLevel = ActionButton(card,"Следующий уровень",-264,-84,238,()=>LevelCatalog.Load(LevelCatalog.Scenes[1]));
+        nextLevel = ActionButton(card,"Следующий уровень",-264,-84,238,()=>LevelCatalog.Load(LevelCatalog.Scenes[LevelCatalog.Current+1]));
         nextLevel.image.color = Teal;
         overlay.SetActive(false);
     }
@@ -113,6 +129,7 @@ public sealed class Hud : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha2)) build.Choose(1);
         if (Input.GetKeyDown(KeyCode.Alpha3)) build.Choose(2);
         if (Input.GetMouseButtonDown(1)) build.Clear();
+        if (Input.GetKeyDown(KeyCode.F)) waves.Blizzard();
         if (Input.GetKeyDown(KeyCode.Space)) waves.Launch();
     }
 
@@ -121,14 +138,18 @@ public sealed class Hud : MonoBehaviour
         gold.text = $"Золото  {game.Gold}";
         lives.text = $"База  {game.Lives}";
         wave.text = $"Волна  {waves.CurrentWave} / {waves.TotalWaves}";
+        storm.interactable=waves.Ready;
+        storm.image.color=waves.Storm>0 ? Teal : waves.Ready ? new Color32(47,104,197,255) : Blue;
+        Caption(storm,waves.Storm>0 ? $"Метель  {waves.Storm:0.0} с" :
+            waves.Recharge>0 ? $"Зарядка  {Mathf.CeilToInt(waves.Recharge)} с" : "F   Метель  •  3 с");
         Caption(speed,game.Fast ? "x2" : "x1");
         overlay.SetActive(!game.Playing);
         if (!game.Playing)
         {
             title.text = game.Paused ? "Пауза" : game.Won ? "База защищена!" : "База разрушена";
-            result.text = $"Волна {waves.CurrentWave} из {waves.TotalWaves}    •    Уничтожено {game.Kills}";
+            result.text = game.Paused ? (AudioListener.pause ? "M   •   Включить звук" : "M   •   Выключить звук") : game.Won ? $"База  {game.Lives}/10     •     Рекорд  {GameManager.Best(LevelCatalog.Current)}/10" : $"Волна {waves.CurrentWave} из {waves.TotalWaves}    •    Уничтожено {game.Kills}";
             resume.gameObject.SetActive(game.Paused);
-            bool canAdvance = game.Won && LevelCatalog.Current == 0;
+            bool canAdvance = game.Won && LevelCatalog.Current+1 < LevelCatalog.Scenes.Length;
             nextLevel.gameObject.SetActive(canAdvance);
             restart.GetComponent<RectTransform>().anchoredPosition = new Vector2(game.Paused || canAdvance ? 0 : -132,-84);
             menu.GetComponent<RectTransform>().anchoredPosition = new Vector2(game.Paused || canAdvance ? 264 : 132,-84);
@@ -156,17 +177,20 @@ public sealed class Hud : MonoBehaviour
             Caption(first,$"1   {build.Type(0).Title}   {build.Type(0).Price}");
             Caption(second,$"2   {build.Type(1).Title}   {build.Type(1).Price}");
             Caption(third,$"3   {build.Type(2).Title}   {build.Type(2).Price}");
-            third.image.color = build.Choice == build.Type(2) ? new Color32(54,91,177,255) : Blue;
-            first.image.color = build.Choice == build.Type(0) ? Teal : Blue;
-            second.image.color = build.Choice == build.Type(1) ? Teal : Blue;
+            first.GetComponent<Outline>().enabled = build.Choice == build.Type(0);
+            second.GetComponent<Outline>().enabled = build.Choice == build.Type(1);
+            third.GetComponent<Outline>().enabled = build.Choice == build.Type(2);
             summary.text = !build.Choice ? "Выбери башню" :
                 build.Choice.FrostLevel > 0 ? $"Замедление группы на {Enemy.SlowPercent(1)}% • 1,6 с" :
                 build.Choice.Splash > 0 ? "Взрыв • урон по площади" : "Быстрая атака • одна цель";
         }
 
-        tip.text = build.Message ?? (t ? "Улучшение повышает урон, дальность и скорость атаки. Продажа возвращает 70% затрат." :
-            waves.Waiting ? $"Следующая волна  •  {waves.Upcoming.enemyPrefab.Title} × {waves.Upcoming.enemyCount}     •     Нажми на площадку с плюсом для постройки" :
-            "Нажми на башню для улучшения или продажи   •   ПКМ снимает выбор");
+        tip.text = build.Message ?? (t ? (t.Level==3 ? "Максимальный уровень   •   Продажа вернёт 70% затрат" :
+            $"После улучшения    •    Урон {t.Damage} → {t.NextDamage}    •    Радиус {t.Range:0.0} → {t.Range+.45f:0.0}" +
+            (t.FrostLevel>0 ? $"    •    Замедление {Enemy.SlowPercent(t.Level+1)}%" : "")) :
+            waves.Waiting ? $"Следующая волна  •  {waves.Upcoming.enemyPrefab.Title} × {waves.Upcoming.enemyCount}     •     Выбери площадку с плюсом" :
+            waves.Ready ? "F   •   Заморозить всех врагов на 3 секунды   /   Перезарядка 30 секунд" : "Нажми на башню для улучшения или продажи   •   ПКМ снимает выбор");
+        if(GameManager.Veteran) tip.text="ВЕТЕРАН    /    "+tip.text;
         launch.interactable = waves.Waiting;
         Caption(launch,!waves.Waiting ? "Волна идёт" : waves.CurrentWave == 0 ? "Начать волну" :
             $"Запустить сейчас   {Mathf.CeilToInt(waves.Seconds)} с");

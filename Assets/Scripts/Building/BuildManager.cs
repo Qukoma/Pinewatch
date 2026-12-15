@@ -100,6 +100,8 @@ public sealed class BuildManager : MonoBehaviour
 
         Node focus = selected ? selected : hovered;
         Turret preview = focus && focus.Tower ? focus.Tower : Choice;
+        ring.startColor = ring.endColor = !selected && hovered && !hovered.Tower && Choice && Choice.Price>game.Gold
+            ? new Color32(255,87,68,255) : new Color32(104,246,255,255);
         ring.enabled = focus && preview && game.Playing;
         if (!ring.enabled) return;
         for (int i=0; i<ring.positionCount; i++)

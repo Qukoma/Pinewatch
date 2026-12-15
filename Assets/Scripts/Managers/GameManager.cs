@@ -13,10 +13,34 @@ public sealed class GameManager : MonoBehaviour
     public bool Fast { get; private set; }
     public bool Playing => !Paused && !Finished;
 
+    public static bool Veteran;
+    public static int Best(int map) {
+#if PINEWATCH_TEST
+        return testScores[map, Veteran ? 1 : 0];
+#else
+        return PlayerPrefs.GetInt("best."+map+"."+Veteran);
+#endif
+    }
+#if PINEWATCH_TEST
+    static readonly int[,] testScores=new int[LevelCatalog.Scenes.Length,2];
+#endif
+    void Record()
+    {
+        int map=LevelCatalog.Current;
+        if (Lives<=Best(map)) return;
+#if PINEWATCH_TEST
+        testScores[map,Veteran ? 1 : 0]=Lives;
+#else
+        PlayerPrefs.SetInt("best."+map+"."+Veteran,Lives);
+        PlayerPrefs.Save();
+#endif
+    }
+
     void Awake()
     {
         Time.timeScale = 1;
         Gold = startingGold;
+        Landscape.Create();
         Lives = startingLives;
     }
 
@@ -41,6 +65,7 @@ public sealed class GameManager : MonoBehaviour
     {
         if (Finished) return;
         Won = victory;
+        if (victory) Record();
         Finished = true;
         Time.timeScale = 0;
     }

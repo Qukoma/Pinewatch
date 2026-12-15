@@ -11,7 +11,7 @@ public static class PinewatchBuilder
 {
     static string SceneFile(string name) => "Assets/Scenes/" + name + ".unity";
     static string[] Paths => new[] { SceneFile(LevelCatalog.Menu),
-        SceneFile(LevelCatalog.Scenes[0]), SceneFile(LevelCatalog.Scenes[1]) };
+        SceneFile(LevelCatalog.Scenes[0]), SceneFile(LevelCatalog.Scenes[1]), SceneFile(LevelCatalog.Scenes[2]) };
     static bool Ready => System.Array.TrueForAll(Paths, File.Exists);
 
     [InitializeOnLoadMethod]
@@ -33,7 +33,7 @@ public static class PinewatchBuilder
     }
 
     [MenuItem("Tower Defense/Open Game")]
-    static void Open()
+    public static void Open()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -220,7 +220,12 @@ public static class PinewatchBuilder
         Enemy quick = CreateEnemy("Runner","Бегуны","FF9C24",3.3f,48,7,1);
         Enemy heavy = CreateEnemy("Heavy","Стражи","AB54CF",1.55f,190,14,2);
         Enemy boss = CreateEnemy("Boss","Титаны","C83365",1.28f,820,30,5);
-        spawner.Configure(game,path,new[] {
+        spawner.Configure(game,path,level==2 ? new[] {
+            Round(red,9,.95f,1.1f), Round(quick,14,.55f,1.28f), Round(heavy,7,1.4f,1.12f),
+            Round(red,21,.39f,2.7f), Round(quick,20,.43f,2.5f), Round(heavy,12,.95f,2.3f),
+            Round(red,28,.32f,4.6f), Round(boss,4,3.2f,2), Round(quick,32,.32f,4.5f),
+            Round(boss,6,3.6f,2.5f)
+        } : new[] {
             Round(red,7,1.1f,1), Round(quick,11,.62f,1.25f), Round(heavy,6,1.6f,1),
             Round(red,18,.44f,2.6f), Round(quick,18,.43f,2.4f), Round(heavy,10,1.05f,2.15f),
             Round(red,26,.36f,4.2f), Round(boss,4,3.2f,1.8f)
@@ -344,6 +349,7 @@ public static class PinewatchBuilder
                 Shape("Core",decor,p+Vector3.up*.84f,Vector3.one*.76f,tint).localRotation =
                     Quaternion.Euler(35,45,45);
         }
+        if (level == 2) return;
         if (level == 1)
         {
             var rock = Paint("Basalt","773D36");
@@ -365,9 +371,7 @@ public static class PinewatchBuilder
         var leaves = Paint("Pine","227660");
         var tips = Paint("Mint","43A176");
         var bark = Paint("Bark","865744");
-        foreach (Vector2 v in new[] {new Vector2(-9,4),new Vector2(-8,4.8f),new Vector2(-8.5f,2.7f),
-            new Vector2(-6,4.7f),new Vector2(6,4.6f),new Vector2(8,3.8f),new Vector2(9,4.8f),
-            new Vector2(-1,-5),new Vector2(.1f,-4.8f),new Vector2(8,-5),new Vector2(9,-4.6f)})
+        foreach (Vector2 v in Landscape.Pines)
         {
             Transform tree = Group("Tree",decor);
             tree.localPosition = new Vector3(v.x,0,v.y);

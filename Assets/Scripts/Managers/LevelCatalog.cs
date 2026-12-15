@@ -5,8 +5,8 @@ using UnityEngine.SceneManagement;
 public static class LevelCatalog
 {
     public const string Menu = "MainMenu";
-    public static readonly string[] Scenes = { "GameScene", "Canyon" };
-    public static readonly string[] Titles = { "Сосновый бор", "Янтарный каньон" };
+    public static readonly string[] Scenes = { "GameScene", "Canyon", "Glacier" };
+    public static readonly string[] Titles = { "Сосновый бор", "Янтарный каньон", "Ледяной перевал" };
 
     public static readonly Vector3[][] Routes = {
         new[] {
@@ -19,6 +19,13 @@ public static class LevelCatalog
             new Vector3(-6,.55f,-3), new Vector3(-1,.55f,-3),
             new Vector3(-1,.55f,3), new Vector3(5,.55f,3),
             new Vector3(5,.55f,-3), new Vector3(9,.55f,-3)
+        },
+        new[] {
+            new Vector3(-9,.55f,-3), new Vector3(-6,.55f,-3),
+            new Vector3(-6,.55f,3), new Vector3(-2,.55f,3),
+            new Vector3(-2,.55f,-3), new Vector3(2,.55f,-3),
+            new Vector3(2,.55f,3), new Vector3(6,.55f,3),
+            new Vector3(6,.55f,-3), new Vector3(9,.55f,-3)
         }
     };
 
@@ -34,10 +41,15 @@ public static class LevelCatalog
             new Vector2(-3.5f,-1.1f),new Vector2(-3.6f,-4.7f),new Vector2(-3.5f,4),
             new Vector2(2,1.1f),new Vector2(2,-1.2f),new Vector2(2,4.7f),
             new Vector2(7,-1.1f),new Vector2(7,1.6f),new Vector2(6.6f,-4.7f)
+        },
+        new[] {
+            new Vector2(-8,-1),new Vector2(-8,2),new Vector2(-4,1.3f),new Vector2(-4,-1.3f),
+            new Vector2(-4,-4.5f),new Vector2(0,4.5f),new Vector2(0,-1.3f),new Vector2(0,1.3f),
+            new Vector2(4,1.3f),new Vector2(4,-1.3f),new Vector2(8,2),new Vector2(8,-1)
         }
     };
 
-    public static int Current => SceneManager.GetActiveScene().name == Scenes[1] ? 1 : 0;
+    public static int Current => Mathf.Max(0,System.Array.IndexOf(Scenes,SceneManager.GetActiveScene().name));
 
     public static void Load(string scene)
     {
