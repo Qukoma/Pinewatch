@@ -9,23 +9,21 @@ using System.IO;
 // Этот файл работает только в редакторе и не попадёт в сборку игры.
 public static class PinewatchBuilder
 {
-    const string ScenePath = "Assets/Scenes/GameScene.unity";
-    static readonly Vector3[] Route = {
-        new Vector3(-9,.55f,-3), new Vector3(-4,.55f,-3),
-        new Vector3(-4,.55f,3), new Vector3(3,.55f,3),
-        new Vector3(3,.55f,-2), new Vector3(9,.55f,-2)
-    };
+    static string SceneFile(string name) => "Assets/Scenes/" + name + ".unity";
+    static string[] Paths => new[] { SceneFile(LevelCatalog.Menu),
+        SceneFile(LevelCatalog.Scenes[0]), SceneFile(LevelCatalog.Scenes[1]) };
+    static bool Ready => System.Array.TrueForAll(Paths, File.Exists);
 
     [InitializeOnLoadMethod]
     static void Schedule()
     {
-        if (!Application.isBatchMode && !File.Exists(ScenePath))
+        if (!Application.isBatchMode && !Ready)
             EditorApplication.delayCall += FirstOpen;
     }
 
     static void FirstOpen()
     {
-        if (EditorApplication.isPlayingOrWillChangePlaymode || File.Exists(ScenePath)) return;
+        if (EditorApplication.isPlayingOrWillChangePlaymode || Ready) return;
         if (EditorApplication.isCompiling || EditorApplication.isUpdating)
         {
             EditorApplication.delayCall += FirstOpen;
@@ -39,50 +37,58 @@ public static class PinewatchBuilder
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        // Повторное открытие сохраняет все правки пользователя.
-        if (File.Exists(ScenePath))
-        {
-            EditorSceneManager.OpenScene(ScenePath);
-            return;
-        }
-
         foreach (string folder in new[] {"Scenes","Materials","Prefabs/Enemies","Prefabs/Turrets",
             "Scripts/Turrets","Scripts/Building","Scripts/UI","Audio"})
             Directory.CreateDirectory("Assets/" + folder);
         AssetDatabase.Refresh();
 
         PlayerSettings.productName = "Pinewatch";
-        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        SetupView();
-        BuildMap();
-        var path = Group("Waypoints").gameObject.AddComponent<Waypoints>();
-        for (int i = 0; i < Route.Length; i++)
-            Group($"Point_{i:00}", path.transform).localPosition = Route[i];
+        for (int id=0; id<LevelCatalog.Scenes.Length; id++)
+        {
+            string file = SceneFile(LevelCatalog.Scenes[id]);
+            if (File.Exists(file)) continue;
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            SetupView();
+            BuildMap(id);
+            var path = Group("Waypoints").gameObject.AddComponent<Waypoints>();
+            var route = LevelCatalog.Routes[id];
+            for (int i=0; i<route.Length; i++)
+                Group($"Point_{i:00}",path.transform).localPosition = route[i];
+            Gameplay(path,id);
+            if (!EditorSceneManager.SaveScene(scene,file)) throw new IOException(file);
+        }
 
-        Gameplay(path);
-        if (!EditorSceneManager.SaveScene(scene, ScenePath))
-            throw new IOException("Не удалось сохранить GameScene.");
-        EditorBuildSettings.scenes = new[] {new EditorBuildSettingsScene(ScenePath, true)};
+        string menu = SceneFile(LevelCatalog.Menu);
+        if (!File.Exists(menu))
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var cam = Group("Main Camera").gameObject.AddComponent<Camera>();
+            cam.tag = "MainCamera";
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color32(14,26,41,255);
+            cam.gameObject.AddComponent<AudioListener>();
+            CreateUI().AddComponent<LevelMenu>();
+            if (!EditorSceneManager.SaveScene(scene,menu)) throw new IOException(menu);
+        }
+        else EditorSceneManager.OpenScene(menu);
+        EditorBuildSettings.scenes = System.Array.ConvertAll(Paths, file => new EditorBuildSettingsScene(file,true));
         AssetDatabase.SaveAssets();
-
-        if (SceneView.lastActiveSceneView != null)
-            SceneView.lastActiveSceneView.LookAt(Vector3.zero, Quaternion.Euler(53.13f,0,0), 12f, true);
-        Debug.Log("GameScene создана. Нажми Play.");
+        Debug.Log("Pinewatch — открой Game и нажми Play.");
     }
 
     [MenuItem("Tower Defense/Build Windows x64")]
     public static void BuildWindows()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if (!File.Exists(ScenePath)) Open();
-        if (!File.Exists(ScenePath) || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        if (!Ready) Open();
+        if (!Ready || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64))
         {
             Debug.LogError("Установи Windows Build Support (Mono) для этой версии Unity через Unity Hub.");
             return;
         }
         Directory.CreateDirectory("Builds/Windows");
-        var report = BuildPipeline.BuildPlayer(new[] {ScenePath}, "Builds/Windows/Pinewatch.exe",
+        var report = BuildPipeline.BuildPlayer(Paths, "Builds/Windows/Pinewatch.exe",
             BuildTarget.StandaloneWindows64, BuildOptions.None);
         if (report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded)
             Debug.Log("Готово. Папка игры — Builds/Windows");
@@ -124,6 +130,8 @@ public static class PinewatchBuilder
     static Enemy CreateEnemy(string id, string label, string color, float speed, int life, int coins, int damage)
     {
         string file = "Assets/Prefabs/Enemies/" + id + ".prefab";
+        var existing = AssetDatabase.LoadAssetAtPath<GameObject>(file);
+        if (existing) return existing.GetComponent<Enemy>();
         Transform body = Shape(id,null,Vector3.zero,Vector3.one,Paint(id,color),PrimitiveType.Sphere,true);
         body.gameObject.tag = "Enemy";
         var dark = Paint("Slate","25344B");
@@ -153,6 +161,8 @@ public static class PinewatchBuilder
     {
         string id = area ? "Nova" : "Spark";
         const string dir = "Assets/Prefabs/Turrets/";
+        var existing = AssetDatabase.LoadAssetAtPath<GameObject>(dir+id+".prefab");
+        if (existing) return existing.GetComponent<Turret>();
         var metal = Paint("Slate","25344B");
         var trim = Paint(id, area ? "FFA343" : "36E6DA");
         Transform shot = Shape(id+"Shot",null,Vector3.zero,Vector3.one*(area ? .35f:.22f),trim,PrimitiveType.Sphere);
@@ -188,7 +198,7 @@ public static class PinewatchBuilder
         return new WaveSpawner.Wave {enemyPrefab=type,enemyCount=count,spawnInterval=gap,healthMultiplier=hp};
     }
 
-    static void Gameplay(Waypoints path)
+    static void Gameplay(Waypoints path,int level)
     {
         var game = Group("GameManager").gameObject.AddComponent<GameManager>();
         var spawner = Group("WaveSpawner").gameObject.AddComponent<WaveSpawner>();
@@ -224,10 +234,7 @@ public static class PinewatchBuilder
         var face = Paint("Face","435668");
         var plus = Paint("Plus","F0FFE9");
         int index=0;
-        foreach (Vector2 p in new[] {new Vector2(-7,-1),new Vector2(-5.9f,-4.65f),
-            new Vector2(-5.9f,1.6f),new Vector2(-2.1f,-1.7f),new Vector2(-2.1f,1.1f),
-            new Vector2(-.3f,4.7f),new Vector2(1.1f,.9f),new Vector2(1.1f,-2.7f),
-            new Vector2(4.9f,2),new Vector2(4.9f,-.2f),new Vector2(5,-3.9f),new Vector2(7.5f,0)})
+        foreach (Vector2 p in LevelCatalog.Sites[level])
         {
             Transform pad = Group("Node_"+(++index),sites);
             pad.localPosition = new Vector3(p.x,.17f,p.y);
@@ -243,6 +250,11 @@ public static class PinewatchBuilder
         }
         var raycaster = Camera.main.gameObject.AddComponent<PhysicsRaycaster>();
         raycaster.eventMask = 1 << 8;
+        CreateUI().AddComponent<Hud>().Configure(game,spawner,build);
+    }
+
+    static GameObject CreateUI()
+    {
         var events = Group("EventSystem").gameObject;
         events.AddComponent<EventSystem>().sendNavigationEvents = false;
         events.AddComponent<StandaloneInputModule>();
@@ -254,8 +266,7 @@ public static class PinewatchBuilder
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1280,720);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-        ui.AddComponent<Hud>().Configure(game,spawner,build);
-        Selection.activeGameObject = spawner.gameObject;
+        return ui;
     }
     static void SetupView()
     {
@@ -279,16 +290,17 @@ public static class PinewatchBuilder
         RenderSettings.ambientLight = new Color(.62f,.66f,.74f);
     }
 
-    static void BuildMap()
+    static void BuildMap(int level)
     {
+        var Route = LevelCatalog.Routes[level];
         Transform map = Group("Map");
         var slate = Paint("Slate","25344B");
         var gold = Paint("Light","FFF4BC");
         Shape("Ground", map, new Vector3(0,-.5f,0), new Vector3(20,1,12),
-            Paint("Ground","66AF77"), PrimitiveType.Cube, true);
+            level==0 ? Paint("Ground","66AF77") : Paint("Mesa","BC6849"), PrimitiveType.Cube, true);
         Shape("Bedrock", map, new Vector3(0,-1,0), new Vector3(19.8f,.55f,11.8f),slate);
         Transform road = Group("Road",map);
-        var sand = Paint("Road","DBB780");
+        var sand = level==0 ? Paint("Road","DBB780") : Paint("Sand","FFCD84");
         // Горизонтальные участки включают углы, вертикальные заполняют промежутки.
         for (int i=1; i<Route.Length; i++)
         {
@@ -317,6 +329,24 @@ public static class PinewatchBuilder
             if (i==1)
                 Shape("Core",decor,p+Vector3.up*.84f,Vector3.one*.76f,tint).localRotation =
                     Quaternion.Euler(35,45,45);
+        }
+        if (level == 1)
+        {
+            var rock = Paint("Basalt","773D36");
+            var cap = Paint("Ochre","E49151");
+            foreach (Vector2 at in new[] {new Vector2(-9,-4.6f),new Vector2(-7.8f,-5),
+                new Vector2(-8.6f,-.5f),new Vector2(-5.6f,4.9f),new Vector2(-.8f,4.9f),
+                new Vector2(0,-5),new Vector2(1.3f,-4.6f),new Vector2(4.5f,4.9f),
+                new Vector2(7.5f,4.3f),new Vector2(8.9f,3.8f),new Vector2(9,1.8f)})
+            {
+                float height = .85f + .38f*Mathf.Sin(at.x*3);
+                var mesa = Group("Mesa",decor);
+                mesa.localPosition = new Vector3(at.x,0,at.y);
+                mesa.localRotation = Quaternion.Euler(0,at.x*8,0);
+                Shape("Stone",mesa,Vector3.up*height*.5f,new Vector3(1,height,1),rock);
+                Shape("Rim",mesa,Vector3.up*(height+.1f),new Vector3(1.15f,.2f,1.15f),cap);
+            }
+            return;
         }
         var leaves = Paint("Pine","227660");
         var tips = Paint("Mint","43A176");

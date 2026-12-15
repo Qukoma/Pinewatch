@@ -10,7 +10,7 @@ public sealed class Hud : MonoBehaviour
     [SerializeField] BuildManager build;
     Font font;
     Text gold, lives, wave, tip, summary, title, result;
-    Button first, second, launch, speed, upgrade, sell, close, resume, restart;
+    Button first, second, launch, speed, upgrade, sell, close, resume, restart, nextLevel, menu;
     GameObject overlay;
     static readonly Color Ink = new Color32(19,31,47,251);
     static readonly Color Blue = new Color32(44,72,98,255);
@@ -72,7 +72,7 @@ public sealed class Hud : MonoBehaviour
         var top = Panel(transform,"Resources",0,0,2400,78,Ink).rectTransform;
         top.anchorMin = top.anchorMax = new Vector2(.5f,1);
         top.anchoredPosition = new Vector2(0,-39);
-        Label(top,"PINEWATCH",-514,0,220,25,new Color32(105,235,192,255));
+        Label(top,LevelCatalog.Titles[LevelCatalog.Current],-514,0,232,21,new Color32(105,235,192,255));
         gold = Label(top,"",-287,0,210,22,Amber);
         lives = Label(top,"",-74,0,205,22,new Color32(255,145,139,255));
         wave = Label(top,"",148,0,214,22,Color.white);
@@ -93,11 +93,14 @@ public sealed class Hud : MonoBehaviour
         launch.image.color = Teal;
 
         overlay = Panel(transform,"Overlay",0,0,5000,5000,new Color32(10,20,33,195)).gameObject;
-        var card = Panel(overlay.transform,"Result",0,0,610,320,Ink).transform;
+        var card = Panel(overlay.transform,"Result",0,0,820,320,Ink).transform;
         title = Label(card,"",0,90,580,40,Amber);
         result = Label(card,"",0,19,580,22,Color.white);
-        resume = ActionButton(card,"Продолжить",-139,-84,252,game.TogglePause);
-        restart = ActionButton(card,"Заново",139,-84,252,game.Restart);
+        resume = ActionButton(card,"Продолжить",-264,-84,238,game.TogglePause);
+        restart = ActionButton(card,"Заново",0,-84,238,game.Restart);
+        menu = ActionButton(card,"Выбор уровня",264,-84,238,()=>LevelCatalog.Load(LevelCatalog.Menu));
+        nextLevel = ActionButton(card,"Следующий уровень",-264,-84,238,()=>LevelCatalog.Load(LevelCatalog.Scenes[1]));
+        nextLevel.image.color = Teal;
         overlay.SetActive(false);
     }
 
@@ -123,7 +126,10 @@ public sealed class Hud : MonoBehaviour
             title.text = game.Paused ? "Пауза" : game.Won ? "База защищена!" : "База разрушена";
             result.text = $"Волна {waves.CurrentWave} из {waves.TotalWaves}    •    Уничтожено {game.Kills}";
             resume.gameObject.SetActive(game.Paused);
-            if (game.Finished) restart.GetComponent<RectTransform>().anchoredPosition = new Vector2(0,-84);
+            bool canAdvance = game.Won && LevelCatalog.Current == 0;
+            nextLevel.gameObject.SetActive(canAdvance);
+            restart.GetComponent<RectTransform>().anchoredPosition = new Vector2(game.Paused || canAdvance ? 0 : -132,-84);
+            menu.GetComponent<RectTransform>().anchoredPosition = new Vector2(game.Paused || canAdvance ? 264 : 132,-84);
             return;
         }
 
