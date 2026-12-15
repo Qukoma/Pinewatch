@@ -14,22 +14,32 @@ public static class PinewatchBuilder
         SceneFile(LevelCatalog.Scenes[0]), SceneFile(LevelCatalog.Scenes[1]), SceneFile(LevelCatalog.Scenes[2]) };
     static bool Ready => System.Array.TrueForAll(Paths, File.Exists);
 
+    // SessionState survives script reloads, but resets when the editor closes.
+    const string StartupHandled = "Pinewatch.StartupHandled";
+
     [InitializeOnLoadMethod]
     static void Schedule()
     {
-        if (!Application.isBatchMode && !Ready)
+        if (!Application.isBatchMode && !SessionState.GetBool(StartupHandled, false))
             EditorApplication.delayCall += FirstOpen;
     }
 
     static void FirstOpen()
     {
-        if (EditorApplication.isPlayingOrWillChangePlaymode || Ready) return;
         if (EditorApplication.isCompiling || EditorApplication.isUpdating)
         {
             EditorApplication.delayCall += FirstOpen;
             return;
         }
-        Open();
+        SessionState.SetBool(StartupHandled, true);
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        // Never replace recovered edits or an unsaved scene.
+        for (int i = 0; i < EditorSceneManager.sceneCount; i++)
+            if (EditorSceneManager.GetSceneAt(i).isDirty) return;
+
+        if (!Ready) Open();
+        else if (EditorSceneManager.GetActiveScene().path != SceneFile(LevelCatalog.Menu))
+            EditorSceneManager.OpenScene(SceneFile(LevelCatalog.Menu), OpenSceneMode.Single);
     }
 
     [MenuItem("Tower Defense/Open Game")]
