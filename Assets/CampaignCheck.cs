@@ -48,6 +48,11 @@ public class CampaignCheck : MonoBehaviour
         Time.captureDeltaTime=1f/30;
         yield return null;
         yield return Photo("Menu");
+        Press("Difficulty");
+        Check(GameManager.Veteran, "enable veteran");
+        yield return Photo("VeteranMenu");
+        Press("Difficulty");
+        Check(!GameManager.Veteran, "restore normal difficulty");
         Press("Level 2");
         yield return null;
         yield return null;

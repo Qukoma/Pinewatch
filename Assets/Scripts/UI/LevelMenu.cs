@@ -41,10 +41,21 @@ public sealed class LevelMenu : MonoBehaviour
     }
 
     readonly Text[] records=new Text[LevelCatalog.Scenes.Length];
-    Text mode;
+    Text mode, difficultyHint;
+
+    void ToggleDifficulty()
+    {
+        if (loading) return;
+        GameManager.Veteran = !GameManager.Veteran;
+        Refresh();
+    }
+
     void Refresh()
     {
-        mode.text=GameManager.Veteran ? "Ветеран   •   +25% здоровья врагов" : "Обычный   •   сменить сложность";
+        mode.text = GameManager.Veteran ? "Ветеран   [ D ]" : "Обычный   [ D ]";
+        difficultyHint.text = GameManager.Veteran
+            ? "У врагов на 25% больше здоровья"
+            : "В режиме «Ветеран» у врагов на 25% больше здоровья";
         for(int i=0;i<records.Length;i++) {
             int best=GameManager.Best(i);
             records[i].text=best==0 ? (i==2?"10 волн":"8 волн") :
@@ -61,13 +72,14 @@ public sealed class LevelMenu : MonoBehaviour
         Card(0,-410);
         Card(1,0);
         Card(2,410);
-        var toggle=Tile(transform,"Difficulty",-121,-303,524,54,"23435A");
+        var toggle=Tile(transform,"Difficulty",-121,-303,524,76,"23435A");
         toggle.raycastTarget=true;
         var button=toggle.gameObject.AddComponent<Button>();
         button.targetGraphic=toggle;
-        mode=Label(toggle.transform,"",0,0,500,20,"BAF6E6");
-        button.onClick.AddListener(()=>{GameManager.Veteran=!GameManager.Veteran; Refresh();});
-        var exit=Tile(transform,"Exit",274,-303,218,54,"633747");
+        mode=Label(toggle.transform,"",0,14,500,21,"BAF6E6");
+        difficultyHint=Label(toggle.transform,"",0,-14,510,16,"CEE0EA");
+        button.onClick.AddListener(ToggleDifficulty);
+        var exit=Tile(transform,"Exit",274,-303,218,76,"633747");
         exit.raycastTarget=true;
         var quit=exit.gameObject.AddComponent<Button>();
         quit.targetGraphic=exit;
@@ -125,6 +137,7 @@ public sealed class LevelMenu : MonoBehaviour
 
     void Update()
     {
+        if (Input.GetKeyDown(KeyCode.D)) ToggleDifficulty();
         if (Input.GetKeyDown(KeyCode.Alpha1)) Play(0);
         if (Input.GetKeyDown(KeyCode.Alpha2)) Play(1);
         if (Input.GetKeyDown(KeyCode.Alpha3)) Play(2);
