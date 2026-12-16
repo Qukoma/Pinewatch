@@ -28,4 +28,4 @@
 
 Игра написана на C#. [Скрипты](Assets/Scripts) отвечают за игровую логику и интерфейс. Для сборки под Windows выйдите из режима Play и выберите **Tower Defense → Build Windows x64**. Игра появится в папке **Builds/Windows**.
 
-[Пять этапов разработки](docs/Development.md) восстановлены по сохранённым версиям. Последующие изменения видны в [истории коммитов](https://github.com/Qukoma/Pinewatch/commits/development-stages/).
+[Пять этапов разработки](docs/Development.md)
